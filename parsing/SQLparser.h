@@ -4,8 +4,8 @@
 #include <string>
 #include <cctype>
 #include <iostream>
-#include "../SQL/SQL.h"
 #include "../struct/Vector.hpp"
+#include "../SQL/SQL.h"
 
 using namespace std;
 

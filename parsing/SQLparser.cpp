@@ -1,10 +1,10 @@
-#include "./SQLparser.h"
+#include "SQLparser.h"
 
 bool SQLParser::tokenize(const string& input) {
     tokens.Clear();
     position = 0;
 
-    const string symbols = "(),=;";
+    const string symbols = "(),=";
     size_t i = 0;
 
     while (i < input.size()) {
@@ -71,7 +71,7 @@ bool SQLParser::takeKeyword(const string& keyword) {
     }
 
     for (size_t i = 0; i < text.size(); i++) {
-        if (toupper(static_cast<unsigned char>(text[i])) != keyword[i]) {
+        if (text[i] != keyword[i]) {
             return false;
         }
     }
@@ -141,7 +141,6 @@ bool SQLParser::readWhere(WhereClause& where) {
 }
 
 bool SQLParser::atEnd() {
-    takeSymbol(';');
     return position == tokens.Size();
 }
 
@@ -181,7 +180,7 @@ bool SQLParser::parseSelect() {
         return false;
     }
 
-    return sql.select(tables, hasWhere ? &where : nullptr, columns);
+    return sql.select(tables, where, columns);
 }
 
 bool SQLParser::parseDelete() {
@@ -210,7 +209,7 @@ bool SQLParser::parseDelete() {
         }
     }
 
-    return sql.deleteRows(tableName, where);
+    return sql.DELETE(tableName, where);
 }
 
 bool SQLParser::execute(const string& input) {
@@ -232,3 +231,4 @@ bool SQLParser::execute(const string& input) {
     cerr << "ERROR: unknown command; expected SELECT, INSERT, or DELETE\n";
     return false;
 }
+

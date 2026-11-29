@@ -1,5 +1,5 @@
 #include <iostream>
-#include "./helper/ConsoleApp.hpp"
+#include "helper/ConsoleApp.hpp"
 
 using namespace std;
 

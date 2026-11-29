@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -Werror
+CXXFLAGS = -Wall -Wextra -Werror
 SOURCES = main.cpp Configure/Configure.cpp parsing/FileReader.cpp SQL/SQL.cpp parsing/SQLparser.cpp
 HEADERS = Configure/Configure.h SQL/SQL.h helper/ConsoleApp.hpp parsing/FileReader.h parsing/SQLparser.h struct/Vector.hpp
 

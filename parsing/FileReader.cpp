@@ -1,4 +1,4 @@
-#include "./FileReader.h"
+#include "FileReader.h"
 
 bool FileReader::openCsv(const fs::path& csvPath) {
     file.open(csvPath);

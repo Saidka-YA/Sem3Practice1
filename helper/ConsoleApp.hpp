@@ -11,14 +11,14 @@ public:
         ConfigureBD config;
         try {
             if (!config.createDirectories(pathToShema)) {
-                cerr << "Не удалось подготовить БД: " << pathToShema << '\n';
+                cerr << "Не удалось подготовить БД: " << pathToShema << endl;
                 return 1;
             }
         } catch (const fs::filesystem_error& error) {
-            cerr << "Ошибка файловой системы: " << error.what() << '\n';
+            cerr << "Ошибка файловой системы: " << error.what() << endl;
             return 1;
         } catch (const json::exception& error) {
-            cerr << "Ошибка в схеме БД: " << error.what() << '\n';
+            cerr << "Ошибка в схеме БД: " << error.what() << endl;
             return 1;
         }
 
@@ -36,7 +36,7 @@ public:
             }
 
             if (!parser.execute(input)) {
-                cerr << "ERROR: failed query: " << input << '\n';
+                cerr << "ERROR: failed query: " << input << endl;
             }
         }
 
