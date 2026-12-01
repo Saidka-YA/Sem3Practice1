@@ -28,10 +28,11 @@ private:
               const Vector<string>& columnNames, Vector<string>& fields);
     bool appendCSVRow(const fs::path& csvPath, const int& newKey, const Vector<string>& values);
     bool findCSVforInsert(const string& tableName, const fs::path& pathToTable, fs::path& csvPath);
-    bool rewriteCSV(const fs::path& pathToTable, const string& tableName,
-                    const WhereClause& filter, bool& rowsDeleted, const Vector<string>& columnNames);
-    const size_t findColumnIndex(const string& columnName, const Vector<string>& columnNames);
-    const bool validateWhere(const WhereClause& filter, const Vector<string>& columnNames);
+    bool rewriteCSV(const fs::path& pathToTable,const WhereClause& filter,
+                    bool& rowsDeleted, const Vector<string>& columnNames);
+    size_t findColumnIndex(const string& columnName, const Vector<string>& columnNames) const;
+    bool validateWhere(const WhereClause& filter, const Vector<string>& columnNames) const;
+    void AppendColumnNames(const string& tableName, const string& prefix, Vector<string>& columnNames);
 public:
     bool insert(const string& tableName, const Vector<string>& values);
     SQLcommands(ConfigureBD& config) : config(config) {}

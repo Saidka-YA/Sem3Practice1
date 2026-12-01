@@ -3,6 +3,46 @@
 
 using namespace std;
 
+namespace {
+    void readSequence(const fs::path& sequencePath, int& newKey) {
+        ifstream readPKSequence(sequencePath);
+        if (!readPKSequence.is_open()) {
+            cerr << "ERROR: unable to open primary key sequence: " << sequencePath << endl;
+            return;
+        }
+        int key; 
+        if (!(readPKSequence >> key)) {
+            cerr << "ERROR: invalid primary key sequence: " << sequencePath << endl;
+            return;
+        }
+        readPKSequence.close();
+        newKey = key + 1;
+    }
+
+    void writeSequence(const fs::path& sequencePath, const int& newKey) {
+        ofstream writePKSequence(sequencePath);
+        if (!writePKSequence.is_open()) {
+            cerr << "ERROR: unable to open primary key sequence for writing: " << sequencePath << endl;
+            return;
+        }
+
+        writePKSequence << newKey;
+
+        writePKSequence.flush();
+        if (!writePKSequence) {
+            cerr << "ERROR: unable to write primary key sequence: " << sequencePath << endl;
+            return;
+        }
+
+        writePKSequence.close();
+
+        if (writePKSequence.fail()) {
+            cerr << "ERROR: unable to close primary key sequence: " << sequencePath << endl;
+            return;
+        }
+    }
+}
+
 bool SQLcommands::insert(const string& tableName, const Vector<string>& values) {
     if (values.Size() != config.countColumns(tableName)) {
         cerr << "ERROR: INSERT into " << tableName << " expects " << config.countColumns(tableName)
@@ -18,19 +58,8 @@ bool SQLcommands::insert(const string& tableName, const Vector<string>& values) 
         return false;
     }
 
-    fs::path sequencePath = pathToTable / (tableName + "_pk_sequence");
-    ifstream readPKSequence(sequencePath);
-    if (!readPKSequence.is_open()) {
-        cerr << "ERROR: unable to open primary key sequence: " << sequencePath << endl;
-        return false;
-    }
-    int key; 
-    if (!(readPKSequence >> key)) {
-        cerr << "ERROR: invalid primary key sequence: " << sequencePath << endl;
-        return false;
-    }
-    readPKSequence.close();
-    int newKey = key + 1;
+    int newKey;
+    readSequence(pathToTable / (tableName + "_pk_sequence"),newKey);
 
     fs::path csvPath;
 
@@ -42,26 +71,7 @@ bool SQLcommands::insert(const string& tableName, const Vector<string>& values) 
         return false;
     }
     
-    ofstream writePKSequence(pathToTable / (tableName + "_pk_sequence"));
-    if (!writePKSequence.is_open()) {
-        cerr << "ERROR: unable to open primary key sequence for writing: " << sequencePath << endl;
-        return false;
-    }
-
-    writePKSequence << newKey;
-
-    writePKSequence.flush();
-    if (!writePKSequence) {
-        cerr << "ERROR: unable to write primary key sequence: " << sequencePath << endl;
-        return false;
-    }
-
-    writePKSequence.close();
-
-    if (writePKSequence.fail()) {
-        cerr << "ERROR: unable to close primary key sequence: " << sequencePath << endl;
-        return false;
-    }
+    writeSequence(pathToTable / (tableName + "_pk_sequence"), newKey);
 
     return true;
 }
@@ -134,7 +144,7 @@ bool SQLcommands::findCSVforInsert(const string& tableName, const fs::path& path
     return true;
 }
 
-const size_t SQLcommands::findColumnIndex(const string& columnName, const Vector<string>& columnNames){
+size_t SQLcommands::findColumnIndex(const string& columnName, const Vector<string>& columnNames) const {
     for (size_t index = 0; index < columnNames.Size(); ++index) {
         if (columnNames[index] == columnName) {return index;}
     }  
@@ -148,7 +158,7 @@ const string* SQLcommands::fieldValue(const string& columnName, const Vector<str
     return &fields[index];
 }
 
-const bool SQLcommands::validateWhere(const WhereClause& filter, const Vector<string>& columnNames) {
+bool SQLcommands::validateWhere(const WhereClause& filter, const Vector<string>& columnNames) const {
     size_t columnsCount = columnNames.Size();
     for (size_t i = 0; i < filter.groups.Size(); ++i) {
         const Vector<Condition>& group = filter.groups[i];
@@ -199,6 +209,13 @@ bool SQLcommands::where(const Vector<string>& columnNames, const Vector<string>&
     return false;
 }
 
+void SQLcommands::AppendColumnNames(const string& tableName, const string& prefix, Vector<string>& columnNames) {
+    columnNames.pushBack(tableName + prefix + tableName + "_pk");
+    for (size_t j = 0; j < config.countColumns(tableName); ++j) {
+        columnNames.pushBack(tableName + prefix + config.columnName(tableName, j));
+    }
+}
+
 bool SQLcommands::select(const Vector<string>& tables, const WhereClause& filter,
                          const Vector<string>& columns) {
     if (tables.Size() == 0 || columns.Size() == 0) {
@@ -214,18 +231,13 @@ bool SQLcommands::select(const Vector<string>& tables, const WhereClause& filter
             cerr << "ERROR: SELECT table not found or 1.csv missing: " << tables[i] << endl;
             return false;
         }
-
-        columnNames.pushBack(tables[i] + "." + tables[i] + "_pk");
         fields.pushBack("");
-
-        for (size_t j = 0; j < config.countColumns(tables[i]); ++j) {
-            columnNames.pushBack(tables[i] + "." + config.columnName(tables[i], j));
-            fields.pushBack("");
-        }
+        AppendColumnNames(tables[i], ".", columnNames);
+        fields.pushBack("");
     }
 
     for (size_t i = 0; i < columns.Size(); ++i) {
-        if (fieldValue(columns[i], columnNames, fields) == nullptr) {
+        if (findColumnIndex(columns[i], columnNames) == columnNames.Size()) {
             cerr << "ERROR: SELECT column not found: " << columns[i] << endl;
             return false;
         }
@@ -314,11 +326,7 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
     }
 
     Vector<string> columnNames;
-    columnNames.pushBack(tableName + "_pk");
-    size_t columnCount = config.countColumns(tableName);
-    for (size_t i = 0; i < columnCount; ++i) {
-        columnNames.pushBack(config.columnName(tableName, i));
-    }
+    AppendColumnNames(tableName, "", columnNames);
 
     if (!validateWhere(filter, columnNames)) {
         return false;
@@ -331,7 +339,7 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
     }
 
     bool rowsDeleted = false;
-    if (!rewriteCSV(pathToTable, tableName, filter, rowsDeleted, columnNames)) {
+    if (!rewriteCSV(pathToTable, filter, rowsDeleted, columnNames)) {
         return false;
     }
 
@@ -342,8 +350,8 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
     return true;
 }
 
-bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const string& tableName,
-                             const WhereClause& filter, bool& rowsDeleted, const Vector<string>& columnNames) {
+bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const WhereClause& filter, bool& rowsDeleted, 
+                             const Vector<string>& columnNames) {
     FileReader tableReader(pathToTable);
     Vector<string> fields;
     int fileNumber = 1;
