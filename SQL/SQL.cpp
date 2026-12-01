@@ -134,15 +134,39 @@ bool SQLcommands::findCSVforInsert(const string& tableName, const fs::path& path
     return true;
 }
 
+const size_t SQLcommands::findColumnIndex(const string& columnName, const Vector<string>& columnNames){
+    for (size_t index = 0; index < columnNames.Size(); ++index) {
+        if (columnNames[index] == columnName) {return index;}
+    }  
+    return columnNames.Size();
+}
+
 const string* SQLcommands::fieldValue(const string& columnName, const Vector<string>& columnNames,
                                       const Vector<string>& fields) {
-    for (size_t index = 0; index < columnNames.Size(); ++index) {
-        if (columnNames[index] == columnName) {
-            return &fields[index];
-        }
-    }
+    size_t index = findColumnIndex(columnName, columnNames);
+    if (index == columnNames.Size()) {return nullptr;}
+    return &fields[index];
+}
 
-    return nullptr;
+const bool SQLcommands::validateWhere(const WhereClause& filter, const Vector<string>& columnNames) {
+    size_t columnsCount = columnNames.Size();
+    for (size_t i = 0; i < filter.groups.Size(); ++i) {
+        const Vector<Condition>& group = filter.groups[i];
+        for (size_t j = 0; j < group.Size(); j++) {
+            const Condition& condition = group[j];
+            if (findColumnIndex(condition.columnName, columnNames) == columnsCount) {
+                cerr << "ERROR: WHERE column not found: " << condition.columnName << endl;
+                return false;
+            }
+
+            if (condition.expectedIsColumn &&
+                findColumnIndex(condition.expectedValue, columnNames) == columnsCount) {
+                cerr << "ERROR: WHERE column not found: " << condition.expectedValue << endl;
+                return false;
+            }
+        }
+    }    
+    return true;
 }
 
 bool SQLcommands::where(const Vector<string>& columnNames, const Vector<string>& fields, const WhereClause& filter) {
@@ -207,22 +231,8 @@ bool SQLcommands::select(const Vector<string>& tables, const WhereClause& filter
         }
     }
 
-    for (size_t i = 0; i < filter.groups.Size(); ++i) {
-        const Vector<Condition>& group = filter.groups[i];
-        for (size_t j = 0; j < group.Size(); ++j) {
-            const Condition& condition = group[j];
-
-            if (fieldValue(condition.columnName, columnNames, fields) == nullptr) {
-                cerr << "ERROR: WHERE column not found: " << condition.columnName << endl;
-                return false;
-            }
-
-            if (condition.expectedIsColumn &&
-                fieldValue(condition.expectedValue, columnNames, fields) == nullptr) {
-                cerr << "ERROR: WHERE column not found: " << condition.expectedValue << endl;
-                return false;
-            }
-        }
+    if (!validateWhere(filter, columnNames)) {
+        return false;
     }
 
     if (!scan(0, 0, tables, filter, columns, columnNames, fields)) {
@@ -303,33 +313,15 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
         return false;
     }
 
-    for (size_t i = 0; i < filter.groups.Size(); ++i) {
-        const Vector<Condition>& group = filter.groups[i];
-        if (group.Size() == 0) {
-            return false;
-        }
+    Vector<string> columnNames;
+    columnNames.pushBack(tableName + "_pk");
+    size_t columnCount = config.countColumns(tableName);
+    for (size_t i = 0; i < columnCount; ++i) {
+        columnNames.pushBack(config.columnName(tableName, i));
+    }
 
-        for (size_t j = 0; j < group.Size(); ++j) {
-            const Condition& condition = group[j];
-            for (size_t side = 0; side < (condition.expectedIsColumn ? 2 : 1); ++side) {
-                const string& columnName = side == 0
-                    ? condition.columnName
-                    : condition.expectedValue;
-                bool found = columnName == tableName + "_pk";
-
-                for (size_t c = 0; !found && c < config.countColumns(tableName); c++) {
-                    if (config.columnName(tableName, c) == columnName) {
-                        found = true;
-                    }
-                }
-
-                if (!found) {
-                    cerr << "ERROR: DELETE column not found in table " << tableName 
-                         << ": " << columnName << endl;
-                    return false;
-                }
-            }
-        }
+    if (!validateWhere(filter, columnNames)) {
+        return false;
     }
 
     TableLock tableLock(pathToTable / (tableName + "_lock"));
@@ -339,7 +331,7 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
     }
 
     bool rowsDeleted = false;
-    if (!rewriteCSV(pathToTable, tableName, filter, rowsDeleted)) {
+    if (!rewriteCSV(pathToTable, tableName, filter, rowsDeleted, columnNames)) {
         return false;
     }
 
@@ -351,14 +343,7 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
 }
 
 bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const string& tableName,
-                             const WhereClause& filter, bool& rowsDeleted) {
-    Vector<string> columnNames;
-    columnNames.pushBack(tableName + "_pk");
-    size_t columnCount = config.countColumns(tableName);
-    for (size_t i = 0; i < columnCount; ++i) {
-        columnNames.pushBack(config.columnName(tableName, i));
-    }
-
+                             const WhereClause& filter, bool& rowsDeleted, const Vector<string>& columnNames) {
     FileReader tableReader(pathToTable);
     Vector<string> fields;
     int fileNumber = 1;
