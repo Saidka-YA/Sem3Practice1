@@ -3,45 +3,45 @@
 
 using namespace std;
 
-namespace {
-    void readSequence(const fs::path& sequencePath, int& newKey) {
-        ifstream readPKSequence(sequencePath);
-        if (!readPKSequence.is_open()) {
-            cerr << "ERROR: unable to open primary key sequence: " << sequencePath << endl;
-            return;
-        }
-        int key; 
-        if (!(readPKSequence >> key)) {
-            cerr << "ERROR: invalid primary key sequence: " << sequencePath << endl;
-            return;
-        }
-        readPKSequence.close();
-        newKey = key + 1;
+
+void TableStorage::readSequence(const fs::path& sequencePath, int& newKey) {
+    ifstream readPKSequence(sequencePath);
+    if (!readPKSequence.is_open()) {
+        cerr << "ERROR: unable to open primary key sequence: " << sequencePath << endl;
+        return;
+    }
+    int key; 
+    if (!(readPKSequence >> key)) {
+        cerr << "ERROR: invalid primary key sequence: " << sequencePath << endl;
+        return;
+    }
+    readPKSequence.close();
+    newKey = key + 1;
+}
+
+void TableStorage::writeSequence(const fs::path& sequencePath, const int& newKey) {
+    ofstream writePKSequence(sequencePath);
+    if (!writePKSequence.is_open()) {
+        cerr << "ERROR: unable to open primary key sequence for writing: " << sequencePath << endl;
+        return;
     }
 
-    void writeSequence(const fs::path& sequencePath, const int& newKey) {
-        ofstream writePKSequence(sequencePath);
-        if (!writePKSequence.is_open()) {
-            cerr << "ERROR: unable to open primary key sequence for writing: " << sequencePath << endl;
-            return;
-        }
+    writePKSequence << newKey;
 
-        writePKSequence << newKey;
+    writePKSequence.flush();
+    if (!writePKSequence) {
+        cerr << "ERROR: unable to write primary key sequence: " << sequencePath << endl;
+        return;
+    }
 
-        writePKSequence.flush();
-        if (!writePKSequence) {
-            cerr << "ERROR: unable to write primary key sequence: " << sequencePath << endl;
-            return;
-        }
+    writePKSequence.close();
 
-        writePKSequence.close();
-
-        if (writePKSequence.fail()) {
-            cerr << "ERROR: unable to close primary key sequence: " << sequencePath << endl;
-            return;
-        }
+    if (writePKSequence.fail()) {
+        cerr << "ERROR: unable to close primary key sequence: " << sequencePath << endl;
+        return;
     }
 }
+
 
 bool SQLcommands::insert(const string& tableName, const Vector<string>& values) {
     if (values.Size() != config.countColumns(tableName)) {
@@ -144,14 +144,14 @@ bool SQLcommands::findCSVforInsert(const string& tableName, const fs::path& path
     return true;
 }
 
-size_t SQLcommands::findColumnIndex(const string& columnName, const Vector<string>& columnNames) const {
+size_t WHERE::findColumnIndex(const string& columnName, const Vector<string>& columnNames) const {
     for (size_t index = 0; index < columnNames.Size(); ++index) {
         if (columnNames[index] == columnName) {return index;}
     }  
     return columnNames.Size();
 }
 
-const string* SQLcommands::fieldValue(const string& columnName, const Vector<string>& columnNames,
+const string* WHERE::fieldValue(const string& columnName, const Vector<string>& columnNames,
                                       const Vector<string>& fields) {
     size_t index = findColumnIndex(columnName, columnNames);
     if (index == columnNames.Size()) {return nullptr;}
@@ -179,7 +179,7 @@ bool SQLcommands::validateWhere(const WhereClause& filter, const Vector<string>&
     return true;
 }
 
-bool SQLcommands::where(const Vector<string>& columnNames, const Vector<string>& fields, const WhereClause& filter) {
+bool WHERE::where(const Vector<string>& columnNames, const Vector<string>& fields, const WhereClause& filter) {
     for (size_t groupIndex = 0; groupIndex < filter.groups.Size(); ++groupIndex) {
         const Vector<Condition>& group = filter.groups[groupIndex];
         if (group.Size() == 0) {
@@ -216,7 +216,7 @@ void SQLcommands::AppendColumnNames(const string& tableName, const string& prefi
     }
 }
 
-bool SQLcommands::select(const Vector<string>& tables, const WhereClause& filter,
+bool SELECT::select(const Vector<string>& tables, const WhereClause& filter,
                          const Vector<string>& columns) {
     if (tables.Size() == 0 || columns.Size() == 0) {
         return false;
@@ -254,7 +254,7 @@ bool SQLcommands::select(const Vector<string>& tables, const WhereClause& filter
     return true;
 }
 
-bool SQLcommands::copyRow(const Vector<string>& rowFields, size_t offset, size_t width,
+bool SELECT::copyRow(const Vector<string>& rowFields, size_t offset, size_t width,
                           Vector<string>& fields) {
     if (rowFields.Size() != width) {
         return false;
@@ -266,7 +266,7 @@ bool SQLcommands::copyRow(const Vector<string>& rowFields, size_t offset, size_t
     return true;
 }
 
-void SQLcommands::printIfMatches(const WhereClause& filter, const Vector<string>& columns,
+void SELECT::printIfMatches(const WhereClause& filter, const Vector<string>& columns,
                                  const Vector<string>& columnNames, const Vector<string>& fields) {
     if (filter.groups.Size() != 0 && !where(columnNames, fields, filter)) {
         return;
@@ -281,7 +281,7 @@ void SQLcommands::printIfMatches(const WhereClause& filter, const Vector<string>
     cout << '\n';
 }
 
-bool SQLcommands::scan(size_t level, size_t offset, const Vector<string>& tables,
+bool SELECT::scan(size_t level, size_t offset, const Vector<string>& tables,
                        const WhereClause& filter, const Vector<string>& columns,
                        const Vector<string>& columnNames, Vector<string>& fields) {
     if (level == tables.Size()) {
