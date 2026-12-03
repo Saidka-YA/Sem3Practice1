@@ -3,6 +3,8 @@
 #include "../parsing/FileReader.h"
 #include "../parsing/SQLparser.h"
 
+#include <exception>
+
 #pragma once
 
 class ConsoleApp {
@@ -11,14 +13,10 @@ public:
         ConfigureBD config;
         try {
             if (!config.createDirectories(pathToShema)) {
-                cerr << "Не удалось подготовить БД: " << pathToShema << endl;
-                return 1;
+                throw runtime_error ("Не удалось подготовить БД: " + pathToShema);
             }
-        } catch (const fs::filesystem_error& error) {
-            cerr << "Ошибка файловой системы: " << error.what() << endl;
-            return 1;
-        } catch (const json::exception& error) {
-            cerr << "Ошибка в схеме БД: " << error.what() << endl;
+        } catch (const std::exception& error) {
+            cerr << error.what() << endl;
             return 1;
         }
 
@@ -26,7 +24,11 @@ public:
         SQLParser parser(sql);
 
         string input;
-        while (getline(cin, input)) {
+        while (true) {
+            cout << ">DB ";
+            if (!getline(cin, input)) {
+                break;
+            }
             if (input == "exit") {
                 break;
             }
@@ -35,8 +37,12 @@ public:
                 continue;
             }
 
-            if (!parser.execute(input)) {
-                cerr << "ERROR: failed query: " << input << endl;
+            try {
+                if (!parser.execute(input, std::cout)) {
+                    cerr << "<DB ERROR: failed query: " << input << endl;
+                }
+            } catch (const std::exception& error) {
+                cerr << "<DB " << error.what() << endl;
             }
         }
 

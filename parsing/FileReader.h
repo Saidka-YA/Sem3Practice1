@@ -11,8 +11,7 @@ private:
     ifstream file;
     int currentFile;
     bool finished = false;
-    bool readError = false;
-    bool openCsv(const fs::path& csvPath);
+    void openCsv(const fs::path& csvPath);
 public:
     FileReader(fs::path path) : path(path), currentFile(1) {
         openCsv(this->path / "1.csv");
@@ -20,7 +19,4 @@ public:
 
     bool nextRow(string& line);
     void readLine(string& line, Vector<string>& fields);
-    bool hasReadError() const {
-        return readError;
-    }
 };

@@ -1,341 +1,70 @@
 #include "SQL.h"
+#include <stdexcept>
+#include "SELECT.h"
+#include "TableStorage.h"
+#include "ColumnNames.h"
 #include "../parsing/FileReader.h"
-
-using namespace std;
-
-
-void TableStorage::readSequence(const fs::path& sequencePath, int& newKey) {
-    ifstream readPKSequence(sequencePath);
-    if (!readPKSequence.is_open()) {
-        cerr << "ERROR: unable to open primary key sequence: " << sequencePath << endl;
-        return;
-    }
-    int key; 
-    if (!(readPKSequence >> key)) {
-        cerr << "ERROR: invalid primary key sequence: " << sequencePath << endl;
-        return;
-    }
-    readPKSequence.close();
-    newKey = key + 1;
-}
-
-void TableStorage::writeSequence(const fs::path& sequencePath, const int& newKey) {
-    ofstream writePKSequence(sequencePath);
-    if (!writePKSequence.is_open()) {
-        cerr << "ERROR: unable to open primary key sequence for writing: " << sequencePath << endl;
-        return;
-    }
-
-    writePKSequence << newKey;
-
-    writePKSequence.flush();
-    if (!writePKSequence) {
-        cerr << "ERROR: unable to write primary key sequence: " << sequencePath << endl;
-        return;
-    }
-
-    writePKSequence.close();
-
-    if (writePKSequence.fail()) {
-        cerr << "ERROR: unable to close primary key sequence: " << sequencePath << endl;
-        return;
-    }
-}
-
 
 bool SQLcommands::insert(const string& tableName, const Vector<string>& values) {
     if (values.Size() != config.countColumns(tableName)) {
-        cerr << "ERROR: INSERT into " << tableName << " expects " << config.countColumns(tableName)
-             << " values, got " << values.Size() << endl;
-        return false;
+        throw runtime_error("ERROR: INSERT into " + tableName + 
+            " expects " + to_string(config.countColumns(tableName)) + 
+            " values, got " + to_string(values.Size()));
     }
 
     fs::path pathToTable = fs::path(config.databaseName()) / tableName;
 
     TableLock tableLock(pathToTable / (tableName + "_lock"));
     if (!tableLock.isLocked()) {
-        cerr << "ERROR: INSERT cannot lock table: " << tableName << endl;
-        return false;
+        throw runtime_error("ERROR: INSERT cannot lock table: " + tableName);
     }
 
-    int newKey;
-    readSequence(pathToTable / (tableName + "_pk_sequence"),newKey);
+    TableStorage storage(config);
+    fs::path sequencePath = pathToTable / (tableName + "_pk_sequence");
+    int newKey = storage.readSequence(sequencePath);
 
     fs::path csvPath;
 
-    if (!findCSVforInsert(tableName, pathToTable, csvPath)) {
+    if (!storage.findCSVforInsert(tableName, pathToTable, csvPath)) {
         return false;
     }
 
-    if (!appendCSVRow(csvPath, newKey, values)) {
-        return false;
-    }
-    
-    writeSequence(pathToTable / (tableName + "_pk_sequence"), newKey);
-
-    return true;
-}
-
-bool SQLcommands::appendCSVRow(const fs::path& csvPath, const int& newKey, const Vector<string>& values) {
-    
-    ofstream tableFile(csvPath, ios::app);
-    if (!tableFile.is_open()) {
-        cerr << "ERROR: unable to open CSV file for INSERT: " << csvPath << endl;
-        return false;
-    }
-    tableFile << to_string(newKey) << ',';
-    bool first = true;
-    for (size_t i = 0; i < values.Size(); i++) {
-        if (!first) {
-            tableFile << ',';
-        }
-        bool quote = values[i].find_first_of(",\"") != string::npos;
-        if (quote) tableFile << '"';
-        for (char ch : values[i]) {
-            if (ch == '"') tableFile << '"';
-            tableFile << ch;
-        }
-        if (quote) tableFile << '"';
-        first = false;
-    }
-    tableFile << '\n';
-
-    tableFile.flush();
-    if (!tableFile) {
-        cerr << "ERROR: unable to write new row to CSV file: " << csvPath << endl;
+    if (!storage.appendCSVRow(csvPath, newKey, values)) {
         return false;
     }
     
-    tableFile.close();
-    if (tableFile.fail()) {
-        cerr << "ERROR: unable to close CSV file after INSERT: " << csvPath << endl;
-        return false;
-    }
+    storage.writeSequence(sequencePath, newKey);
 
     return true;
 }
 
-bool SQLcommands::findCSVforInsert(const string& tableName, const fs::path& pathToTable, fs::path& csvPath) {
-    int fileNumber = 1;
-    while (true) {
-        csvPath = pathToTable / fs::path(to_string(fileNumber) + ".csv");
-        if (!fs::exists(csvPath)) {
-            if (!config.createCSVFile(tableName, csvPath)) return false;
-            break;
-        }
-        ifstream tableFile(csvPath);
-
-        if (!tableFile.is_open()) {
-            cerr << "ERROR: unable to open CSV file: " << csvPath << endl;
-            return false;
-        }
-
-        string line, header; getline(tableFile, header);
-        int count = 0;
-        while (getline(tableFile, line)) {
-            count++;
-        }
-        if (count < config.tuplesLimit()) {
-            break;
-        } 
-        fileNumber++;
-    }
-
-    return true;
+bool SQLcommands::select(const Vector<string>& tables, const WhereClause& filter,
+                         const Vector<string>& columns, ostream& output) {
+    SELECT executor(config, tables, filter, columns, output);
+    return executor.select();
 }
 
-size_t WHERE::findColumnIndex(const string& columnName, const Vector<string>& columnNames) const {
-    for (size_t index = 0; index < columnNames.Size(); ++index) {
-        if (columnNames[index] == columnName) {return index;}
-    }  
-    return columnNames.Size();
-}
-
-const string* WHERE::fieldValue(const string& columnName, const Vector<string>& columnNames,
-                                      const Vector<string>& fields) {
-    size_t index = findColumnIndex(columnName, columnNames);
-    if (index == columnNames.Size()) {return nullptr;}
-    return &fields[index];
-}
-
-bool SQLcommands::validateWhere(const WhereClause& filter, const Vector<string>& columnNames) const {
-    size_t columnsCount = columnNames.Size();
-    for (size_t i = 0; i < filter.groups.Size(); ++i) {
-        const Vector<Condition>& group = filter.groups[i];
-        for (size_t j = 0; j < group.Size(); j++) {
-            const Condition& condition = group[j];
-            if (findColumnIndex(condition.columnName, columnNames) == columnsCount) {
-                cerr << "ERROR: WHERE column not found: " << condition.columnName << endl;
-                return false;
-            }
-
-            if (condition.expectedIsColumn &&
-                findColumnIndex(condition.expectedValue, columnNames) == columnsCount) {
-                cerr << "ERROR: WHERE column not found: " << condition.expectedValue << endl;
-                return false;
-            }
-        }
-    }    
-    return true;
-}
-
-bool WHERE::where(const Vector<string>& columnNames, const Vector<string>& fields, const WhereClause& filter) {
-    for (size_t groupIndex = 0; groupIndex < filter.groups.Size(); ++groupIndex) {
-        const Vector<Condition>& group = filter.groups[groupIndex];
-        if (group.Size() == 0) {
-            continue;
-        }
-
-        size_t conditionIndex = 0;
-        for (; conditionIndex < group.Size(); ++conditionIndex) {
-            const Condition& condition = group[conditionIndex];
-            const string* leftValue = fieldValue(condition.columnName, columnNames, fields);
-
-            const string* rightValue = &condition.expectedValue;
-            if (condition.expectedIsColumn) {
-                rightValue = fieldValue(condition.expectedValue, columnNames, fields);
-            }
-
-            if (leftValue == nullptr || rightValue == nullptr || *leftValue != *rightValue) {
-                break;
-            }
-        }
-
-        if (conditionIndex == group.Size()) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-void SQLcommands::AppendColumnNames(const string& tableName, const string& prefix, Vector<string>& columnNames) {
-    columnNames.pushBack(tableName + prefix + tableName + "_pk");
-    for (size_t j = 0; j < config.countColumns(tableName); ++j) {
-        columnNames.pushBack(tableName + prefix + config.columnName(tableName, j));
-    }
-}
-
-bool SELECT::select(const Vector<string>& tables, const WhereClause& filter,
-                         const Vector<string>& columns) {
-    if (tables.Size() == 0 || columns.Size() == 0) {
-        return false;
-    }
-
-    Vector<string> columnNames;
-    Vector<string> fields;
-
-    for (size_t i = 0; i < tables.Size(); ++i) {
-        fs::path path = fs::path(config.databaseName()) / tables[i];
-        if (!fs::is_regular_file(path / "1.csv")) {
-            cerr << "ERROR: SELECT table not found or 1.csv missing: " << tables[i] << endl;
-            return false;
-        }
-        fields.pushBack("");
-        AppendColumnNames(tables[i], ".", columnNames);
-        fields.pushBack("");
-    }
-
-    for (size_t i = 0; i < columns.Size(); ++i) {
-        if (findColumnIndex(columns[i], columnNames) == columnNames.Size()) {
-            cerr << "ERROR: SELECT column not found: " << columns[i] << endl;
-            return false;
-        }
-    }
-
-    if (!validateWhere(filter, columnNames)) {
-        return false;
-    }
-
-    if (!scan(0, 0, tables, filter, columns, columnNames, fields)) {
-        return false;
-    }
-
-    return true;
-}
-
-bool SELECT::copyRow(const Vector<string>& rowFields, size_t offset, size_t width,
-                          Vector<string>& fields) {
-    if (rowFields.Size() != width) {
-        return false;
-    }
-
-    for (size_t i = 0; i < width; ++i) {
-        fields[offset + i] = rowFields[i];
-    }
-    return true;
-}
-
-void SELECT::printIfMatches(const WhereClause& filter, const Vector<string>& columns,
-                                 const Vector<string>& columnNames, const Vector<string>& fields) {
-    if (filter.groups.Size() != 0 && !where(columnNames, fields, filter)) {
-        return;
-    }
-
-    for (size_t index = 0; index < columns.Size(); ++index) {
-        if (index > 0) {
-            cout << ',';
-        }
-        cout << *fieldValue(columns[index], columnNames, fields);
-    }
-    cout << '\n';
-}
-
-bool SELECT::scan(size_t level, size_t offset, const Vector<string>& tables,
-                       const WhereClause& filter, const Vector<string>& columns,
-                       const Vector<string>& columnNames, Vector<string>& fields) {
-    if (level == tables.Size()) {
-        printIfMatches(filter, columns, columnNames, fields);
-        return true;
-    }
-
-    const string& tableName = tables[level];
-    FileReader reader(fs::path(config.databaseName()) / tableName);
-    size_t width = config.countColumns(tableName) + 1;
-    string line;
-    Vector<string> rowFields;
-
-    while (reader.nextRow(line)) {
-        reader.readLine(line, rowFields);
-        if (!copyRow(rowFields, offset, width, fields)) {
-            cerr << "ERROR: wrong number of fields in table: " << tableName << endl;
-            return false;
-        }
-
-        if (!scan(level + 1, offset + width, tables, filter, columns, columnNames, fields)) {
-            return false;
-        }
-    }
-
-    if (reader.hasReadError()) {
-        cerr << "ERROR: unable to read CSV files for table: " << tableName << endl;
-        return false;
-    }
-    return true;
-}
-
-bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
+bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter, ostream& output) {
     fs::path pathToTable = fs::path(config.databaseName()) / tableName;
     if (!fs::is_directory(pathToTable)) {
-        cerr << "ERROR: DELETE table not found: " << tableName << endl;
-        return false;
+        throw runtime_error("ERROR: DELETE table not found: " + tableName);
     }
 
     if (filter.groups.Size() == 0) {
-        return false;
+        throw runtime_error("ERROR: DELETE requires a WHERE clause");
     }
 
     Vector<string> columnNames;
-    AppendColumnNames(tableName, "", columnNames);
+    WHERE checker;
+    AppendColumnNames(config, tableName, "", columnNames);
 
-    if (!validateWhere(filter, columnNames)) {
+    if (!checker.validateWhere(filter, columnNames)) {
         return false;
     }
 
     TableLock tableLock(pathToTable / (tableName + "_lock"));
     if (!tableLock.isLocked()) {
-        cerr << "ERROR: DELETE cannot lock table: " << tableName << '\n';
-        return false;
+        throw runtime_error("ERROR: DELETE cannot lock table: " + tableName);
     }
 
     bool rowsDeleted = false;
@@ -344,7 +73,7 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
     }
 
     if (!rowsDeleted) {
-        cout << "DELETE: no matching rows in table " << tableName << '\n';
+        output << "DELETE: no matching rows in table " << tableName << endl;
     }
 
     return true;
@@ -352,6 +81,7 @@ bool SQLcommands::DELETE(const string& tableName, const WhereClause& filter) {
 
 bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const WhereClause& filter, bool& rowsDeleted, 
                              const Vector<string>& columnNames) {
+    WHERE checker;
     FileReader tableReader(pathToTable);
     Vector<string> fields;
     int fileNumber = 1;
@@ -366,15 +96,13 @@ bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const WhereClause& fil
         ifstream tableFile(csvPath);
         string header;
         if (!getline(tableFile, header)) {
-            cerr << "ERROR: unable to read CSV header: " << csvPath << endl;
-            return false;
+            throw runtime_error("ERROR: unable to read CSV header: " + csvPath.string());
         }
 
         fs::path tempPath = pathToTable / (fileName + ".tmp");
         ofstream tempFile(tempPath);
         if (!tempFile.is_open()) {
-            cerr << "ERROR: unable to open temporary CSV file: " << tempPath << endl;
-            return false;
+            throw runtime_error("ERROR: unable to open temporary CSV file: " + tempPath.string());
         }
 
         tempFile << header << endl;
@@ -385,11 +113,10 @@ bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const WhereClause& fil
             tableReader.readLine(line, fields);
 
             if (fields.Size() != columnNames.Size()) {
-                cerr << "ERROR: wrong number of fields in CSV file: " << csvPath << endl;
-                return false;
+                throw runtime_error("ERROR: wrong number of fields in CSV file: " + csvPath.string());
             }
 
-            if (!where(columnNames, fields, filter)) {
+            if (!checker.where(columnNames, fields, filter)) {
                 tempFile << line << endl;
             } else {
                 fileChanged = true;
@@ -401,8 +128,7 @@ bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const WhereClause& fil
         tempFile.close();
 
         if (readError || tempFile.fail()) {
-            cerr << "ERROR: unable to read CSV or write temporary file: " << csvPath << endl;
-            return false;
+            throw runtime_error("ERROR: unable to read CSV or write temporary file: " + csvPath.string());
         }
 
         try {
@@ -413,9 +139,8 @@ bool SQLcommands::rewriteCSV(const fs::path& pathToTable, const WhereClause& fil
                 fs::remove(tempPath);
             }
         } catch (const fs::filesystem_error& error) {
-            cerr << "ERROR: unable to finish DELETE for CSV file " << csvPath
-                 << ": " << error.code().message() << endl;
-            return false;
+            throw runtime_error("ERROR: unable to finish DELETE for CSV file " 
+                + csvPath.string() + ": " + error.code().message());
         }
 
         fileNumber++;

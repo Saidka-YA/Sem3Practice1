@@ -5,33 +5,28 @@ bool ConfigureBD::readJSON(const string& path){
     ifstream FileWithSchema(path);
 
     if (!FileWithSchema.is_open()){
-        cerr << "ERROR: unable to open schema file: " << path << endl;
-        return false;
+        throw runtime_error("ERROR: unable to open schema file: " + path);
     }
 
     try {
         schema = json::parse(FileWithSchema);
     } catch (const json::parse_error&) {
-        cerr << "ERROR: invalid JSON in schema file: " << path << endl;
-        return false;
+        throw runtime_error("ERROR: invalid JSON in schema file: " + path);
     }
     FileWithSchema.close();
 
     if (!schema.is_object()) {
-        cerr << "ERROR: schema root must be an object\n";
-        return false;
+        throw runtime_error("ERROR: schema root must be an object");
     }
     if (!schema.contains("name") || !schema["name"].is_string()) {
-        cerr << "ERROR: schema field 'name' must be a string\n";
-        return false;
+        throw runtime_error ("ERROR: schema field 'name' must be a string");
     }
-    if (!schema.contains("tuples_limit") || !schema["tuples_limit"].is_number_integer() || schema["tuples_limit"] <= 0) {
-        cerr << "ERROR: schema field 'tuples_limit' must be a positive integer\n";
-        return false;
+    if (!schema.contains("tuples_limit") || !schema["tuples_limit"].is_number_integer() 
+        || schema["tuples_limit"] <= 0) {
+        throw runtime_error("ERROR: schema field 'tuples_limit' must be a positive integer");
     }
     if (!schema.contains("structure") || !schema["structure"].is_object()) {
-        cerr << "ERROR: schema field 'structure' must be an object\n";
-        return false;
+        throw runtime_error("ERROR: schema field 'structure' must be an object");
     }
 
     return true;
@@ -41,8 +36,7 @@ bool ConfigureBD::createCSVFile(const string& tableName, const fs::path& csvPath
     if (!fs::exists(csvPath)) {
         ofstream file(csvPath);
         if (!file.is_open()) {
-            cerr << "ERROR: unable to create CSV file: " << csvPath << endl;
-            return false;
+            throw runtime_error("ERROR: unable to create CSV file: " + csvPath.string());
         }
         file << tableName << "_pk,";
         bool first = true;
@@ -71,8 +65,7 @@ bool ConfigureBD::createDirectories(const string& path) {
         if (!fs::exists( name / tableName / (tableName + "_pk_sequence"))) {
             ofstream pk_sequence (name / tableName / (tableName + "_pk_sequence"));
             if (!pk_sequence.is_open()) {
-                cerr << "ERROR: unable to create primary key sequence for table: " << tableName << endl;
-                return false;
+                throw runtime_error("ERROR: unable to create primary key sequence for table: " + tableName);
             }
             pk_sequence << 0;
             pk_sequence.close();
@@ -81,15 +74,13 @@ bool ConfigureBD::createDirectories(const string& path) {
         if (!fs::exists( name / tableName / (tableName + "_lock"))) {
             ofstream lockFile (name / tableName / (tableName + "_lock"));
             if (!lockFile.is_open()) {
-                cerr << "ERROR: unable to create lock file for table: " << tableName << endl;
-                return false;
+                throw runtime_error("ERROR: unable to create lock file for table: " + tableName);
             }
             lockFile.close();   
         }
 
         if (!createCSVFile(tableName, name / tableName / "1.csv")) {
-            cerr << "ERROR: unable to create 1.csv for table: " << tableName << endl;
-            return false;
+            throw runtime_error("ERROR: unable to create 1.csv for table: " + tableName);
         }
     }
 

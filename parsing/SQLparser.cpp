@@ -1,4 +1,5 @@
 #include "SQLparser.h"
+#include <stdexcept>
 
 bool SQLParser::tokenize(const string& input) {
     tokens.Clear();
@@ -150,47 +151,42 @@ bool SQLParser::parseInsert() {
 
     if (!takeKeyword("INTO") || !takeText(TokenKind::Word, tableName) || !takeKeyword("VALUES") ||
         !takeSymbol('(') || !readList(TokenKind::String, values) || !takeSymbol(')') || !atEnd()) {
-        cerr << "ERROR: expected INSERT INTO <table> VALUES ('value', ...)\n";
-        return false;
+        throw runtime_error("ERROR: expected INSERT INTO <table> VALUES ('value', ...)");
     }
 
     for (size_t i = 0; i < values.Size(); i++) {
         if (values[i].find_first_of("\r\n") != string::npos) {
-            cerr << "ERROR: INSERT value " << i + 1 << " contains a newline\n";
-            return false;
+            throw runtime_error ("ERROR: INSERT value " + to_string(i + 1) + " contains a newline");
         }
     }
 
     return sql.insert(tableName, values);
 }
 
-bool SQLParser::parseSelect() {
+bool SQLParser::parseSelect(ostream& output) {
     Vector<string> columns;
     Vector<string> tables;
     WhereClause where;
 
     if (!readList(TokenKind::Word, columns) || !takeKeyword("FROM") || !readList(TokenKind::Word, tables)) {
-        cerr << "ERROR: expected SELECT <columns> FROM <tables> [WHERE <condition>]\n";
-        return false;
+        throw runtime_error("ERROR: expected SELECT <columns> FROM <tables> [WHERE <condition>]");
     }
 
     bool hasWhere = takeKeyword("WHERE");
     if ((hasWhere && !readWhere(where)) || !atEnd()) {
-        cerr << "ERROR: invalid SELECT WHERE clause or unexpected text after table list\n";
-        return false;
+        throw runtime_error("ERROR: invalid SELECT WHERE clause or unexpected text after table list");
     }
 
-    return sql.select(tables, where, columns);
+    return sql.select(tables, where, columns, output);
 }
 
-bool SQLParser::parseDelete() {
+bool SQLParser::parseDelete(stream& output) {
     string tableName;
     WhereClause where;
 
     if (!takeKeyword("FROM") || !takeText(TokenKind::Word, tableName) || !takeKeyword("WHERE") ||
         !readWhere(where) || !atEnd()) {
-        cerr << "ERROR: expected DELETE FROM <table> WHERE <condition>\n";
-        return false;
+        throw runtime_error("ERROR: expected DELETE FROM <table> WHERE <condition>");
     }
 
     const string prefix = tableName + ".";
@@ -209,26 +205,24 @@ bool SQLParser::parseDelete() {
         }
     }
 
-    return sql.DELETE(tableName, where);
+    return sql.DELETE(tableName, where, output);
 }
 
-bool SQLParser::execute(const string& input) {
+bool SQLParser::execute(const string& input, ostream& output) {
     if (!tokenize(input)) {
-        cerr << "ERROR: string literal is missing a closing single quote\n";
-        return false;
+        throw runtime_error("ERROR: string literal is missing a closing single quote");
     }
 
     if (takeKeyword("INSERT")) {
         return parseInsert();
     }
     if (takeKeyword("SELECT")) {
-        return parseSelect();
+        return parseSelect(output);
     }
     if (takeKeyword("DELETE")) {
-        return parseDelete();
+        return parseDelete(output);
     }
 
-    cerr << "ERROR: unknown command; expected SELECT, INSERT, or DELETE\n";
-    return false;
+    throw runtime_error("ERROR: unknown command; expected SELECT, INSERT, or DELETE");
 }
 

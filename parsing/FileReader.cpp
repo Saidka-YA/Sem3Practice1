@@ -1,16 +1,14 @@
 #include "FileReader.h"
+#include <stdexcept>
 
-bool FileReader::openCsv(const fs::path& csvPath) {
+void FileReader::openCsv(const fs::path& csvPath) {
     file.open(csvPath);
 
     string header;
     if (!getline(file, header)) {
-        readError = true;
-        finished = true;
-        return false;
+        throw runtime_error("ERROR: unable to read CSV header: " + csvPath.string());
     }
 
-    return true;
 }
 
 bool FileReader::nextRow(string& line) {
@@ -20,23 +18,21 @@ bool FileReader::nextRow(string& line) {
         }
 
         if (file.bad() || !file.eof()) {
-            readError = true;
             finished = true;
-            return false;
+            throw runtime_error("ERROR: unable to read CSV file: " + 
+                (path / (to_string(currentFile) + ".csv")).string());
         }
 
         file.close();
         ++currentFile;
-
+        
         fs::path nextPath = path / (to_string(currentFile) + ".csv");
         if (!fs::exists(nextPath)) {
             finished = true;
             return false;
         }
 
-        if (!openCsv(nextPath)) {
-            return false;
-        }
+        openCsv(nextPath);
     }
 
     return false;

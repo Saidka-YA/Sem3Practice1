@@ -35,11 +35,10 @@ private:
     bool atEnd();
 
     bool parseInsert();
-    bool parseSelect();
-    bool parseDelete();
+    bool parseSelect(ostream& output);
+    bool parseDelete(ostream& output);
 
 public:
     explicit SQLParser(SQLcommands& sql) : sql(sql) {}
-
-    bool execute(const string& input);
+    bool execute(const string& input, ostream& output);
 };

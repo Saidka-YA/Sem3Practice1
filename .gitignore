@@ -3,3 +3,5 @@ Schema 1/
 *.csv
 config
 main
+dbms
+TestBD/

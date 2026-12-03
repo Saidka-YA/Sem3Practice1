@@ -1,8 +1,8 @@
 {
         "name": "TestDB",
-        "tuples_limit": 2,
+        "tuples_limit": 4,
         "structure": {
             "Tablica1": ["name", "city", "age"],
             "Tablica2": ["label"]
         }
-    }
+}
