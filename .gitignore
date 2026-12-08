@@ -5,3 +5,5 @@ config
 main
 dbms
 TestBD/
+/certs/server.crt
+/certs/server.key

@@ -1,5 +1,4 @@
 #include "TableStorage.h"
-#include <limits>
 #include <stdexcept>
 
 int TableStorage::readSequence(const fs::path& sequencePath) {

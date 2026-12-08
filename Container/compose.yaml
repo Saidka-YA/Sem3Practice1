@@ -1,0 +1,14 @@
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: Container/Dockerfile
+    network_mode: host
+    volumes:
+      - ../schema.json:/app/schema.json:ro
+      - ../certs:/app/certs:ro
+      - testbd-data:/app/TestBD
+
+volumes:
+  testbd-data:
+    name: testbd-data

@@ -180,7 +180,7 @@ bool SQLParser::parseSelect(ostream& output) {
     return sql.select(tables, where, columns, output);
 }
 
-bool SQLParser::parseDelete(stream& output) {
+bool SQLParser::parseDelete(ostream& output) {
     string tableName;
     WhereClause where;
 

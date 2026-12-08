@@ -1,0 +1,14 @@
+**
+!Makefile
+!Configure/
+!Configure/**
+!SQL/
+!SQL/**
+!parsing/
+!parsing/**
+!struct/
+!struct/**
+!NetworkModule/
+!NetworkModule/QueryService.*
+!NetworkModule/ServerSide/
+!NetworkModule/ServerSide/**

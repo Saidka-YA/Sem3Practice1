@@ -1,8 +1,8 @@
 {
-        "name": "TestDB",
+        "name": "TestBD",
         "tuples_limit": 4,
         "structure": {
-            "Tablica1": ["name", "city", "age"],
-            "Tablica2": ["label"]
+            "Groups": ["code", "specialty"],
+            "Students": ["name", "group_code", "year"]
         }
 }
