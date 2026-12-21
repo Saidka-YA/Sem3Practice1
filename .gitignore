@@ -7,3 +7,8 @@ dbms
 TestBD/
 /certs/server.crt
 /certs/server.key
+*.uuid
+server 
+client
+*.txt
+TestDB/

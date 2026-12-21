@@ -29,7 +29,7 @@ int ClientSession::parseRequest(string& command, bool& closeConnection) {
                 return 400;
             }
 
-            throw std::runtime_error("SSL_read failed, TLS error");
+            throw runtime_error("SSL_read failed, TLS error");
         }
 
         inputValue.append(localBuffer, static_cast<size_t>(bytesRead));
@@ -100,7 +100,7 @@ void ClientSession::sendAnswer(int& status, const string& text, bool closeConnec
         const int result = SSL_write_ex(tlsConnection, answer.data() + sent, answer.size() - sent, &sended);
 
         if (result != 1) {
-            throw std::runtime_error("SSL_write_ex failed, TLS error");
+            throw runtime_error("SSL_write_ex failed, TLS error");
         }
 
         sent += sended;
@@ -110,16 +110,16 @@ void ClientSession::sendAnswer(int& status, const string& text, bool closeConnec
 void ClientSession::startTLS() {
     tlsConnection = SSL_new(tlsContext);
     if (tlsConnection == nullptr) {
-        throw std::runtime_error("SSL_new failed");
+        throw runtime_error("SSL_new failed");
     }
 
     if (SSL_set_fd(tlsConnection, clientFD) != 1) {
-        throw std::runtime_error("SSL_set_fd failed");
+        throw runtime_error("SSL_set_fd failed");
     }
 
     const int result = SSL_accept(tlsConnection);
     if (result != 1) {
-        throw std::runtime_error("SSL_accept failed, TLS error");
+        throw runtime_error("SSL_accept failed, TLS error");
     }
 }
 
@@ -128,6 +128,6 @@ void ClientSession::shutdownTLS() {
     const int result = SSL_shutdown(tlsConnection);
 
     if (result < 0) {
-        throw std::runtime_error("SSL_shutdown failed, TLS error");
+        throw runtime_error("SSL_shutdown failed, TLS error");
     }
 }

@@ -1,5 +1,4 @@
 #include "HTTPrequestParse.h"
-
 #include <cctype>
 #include <sstream>
 
