@@ -1,8 +1,12 @@
 {
-        "name": "TestBD",
-        "tuples_limit": 4,
-        "structure": {
-            "Groups": ["code", "specialty"],
-            "Students": ["name", "group_code", "year"]
-        }
+    "name": "exchange",
+    "tuples_limit": 1000,
+    "structure": {
+        "user": ["username", "key"],
+        "order": ["user_id", "pair_id", "quantity",
+                  "price", "type", "closed"],
+        "user_lot": ["user_id", "lot_id", "quantity"],
+        "pair": ["first_lot_id", "second_lot_id"],
+        "lot": ["name"]
+    }
 }

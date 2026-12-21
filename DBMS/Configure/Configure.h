@@ -18,6 +18,7 @@ public:
     bool createDirectories(const string& path);
     string databaseName();
     int tuplesLimit();
+    bool hasTable(const string& tableName) const;
     size_t countColumns(const string& tableName);
     string columnName(const string& tableName, size_t index) const;
     bool createCSVFile(const string&  tableName, const fs::path& csvPath);

@@ -18,20 +18,18 @@ void runConsole(HttpClient& client) {
             continue;
         }
 
-        string body;
-        bool closeConnection = false;
-        const int status = client.execute(sql, body, closeConnection);
+        const HttpResponse response = client.execute(sql);
 
-        if (status < 200 || status >= 300) {
-            cerr << "HTTP " << status << endl;
+        if (response.status < 200 || response.status >= 300) {
+            cerr << "HTTP " << response.status << endl;
         }
 
-        cout << body;
-        if (!body.empty() && body.back() != '\n') {
+        cout << response.body;
+        if (!response.body.empty() && response.body.back() != '\n') {
             cout << endl;
         }
 
-        if (closeConnection) {
+        if (response.closeConnection) {
             return;
         }
     }

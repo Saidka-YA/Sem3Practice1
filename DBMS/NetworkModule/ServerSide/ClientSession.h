@@ -20,7 +20,9 @@ private:
     SSL* tlsConnection = nullptr;
     string inputValue;
     int parseRequest(string& command, bool& closeConnection);
-    void sendAnswer(int& status, const string& text, bool closeConnection);
+    int executeQuery(const string& command, string& text);
+    string makeAnswer(int status, const string& text, bool closeConnection) const;
+    void sendAnswer(const string& answer);
     void startTLS();
 public:
     explicit ClientSession(int clientFD, QueryService& queries, SSL_CTX* context) 

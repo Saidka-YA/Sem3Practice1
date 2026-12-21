@@ -1,10 +1,7 @@
 #pragma once
-#include <string>
 #include "TLSConnection.h"
-#include <cctype>
-#include <sstream>
-#include <stdexcept>
-#include <cstdint>
+#include "HttpResponse.h"
+#include <string>
 using namespace std;
 
 class HttpClient {
@@ -12,12 +9,13 @@ private:
     TLSConnection& connection;
     string hostHeader;
     string input;
+
     string makeRequest(const string& sqlCommand) const;
-    int readResponse(string& body, bool& closeConnection);
     void readMore();
+    size_t readHeaders();
+    HttpResponse readResponse();
 
 public:
     HttpClient(TLSConnection& connection, const string& host, const string& port);
-    int execute(const string& sqlCommand, string& body, bool& closeConnection);
-
+    HttpResponse execute(const string& sqlCommand);
 };

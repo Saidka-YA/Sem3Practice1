@@ -4,10 +4,12 @@ services:
       context: ..
       dockerfile: Container/Dockerfile
     network_mode: host
+    command: ["bash", "-o", "pipefail", "-c", "./server 2>&1 | tee -a /app/logs/dbms.log"]
     volumes:
       - ../schema.json:/app/schema.json:ro
       - ../certs:/app/certs:ro
       - testbd-data:/app/TestBD
+      - ../logs:/app/logs
 
 volumes:
   testbd-data:

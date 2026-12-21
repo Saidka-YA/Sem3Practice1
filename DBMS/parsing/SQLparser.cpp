@@ -145,7 +145,7 @@ bool SQLParser::atEnd() {
     return position == tokens.Size();
 }
 
-bool SQLParser::parseInsert() {
+bool SQLParser::parseInsert(ostream& output) {
     string tableName;
     Vector<string> values;
 
@@ -160,7 +160,40 @@ bool SQLParser::parseInsert() {
         }
     }
 
-    return sql.insert(tableName, values);
+    return sql.insert(tableName, values, output);
+}
+
+bool SQLParser::parseUpdate(ostream& output) {
+    string tableName;
+    WhereClause where;
+    Vector<string> columns;
+    Vector<string> values;
+
+    if (!takeText(TokenKind::Word, tableName) || !takeKeyword("SET")) {
+        throw runtime_error("ERROR: UPDATE expected table name and SET");
+    }
+
+    do {
+        string kostil;
+        if (!takeText(TokenKind::Word, kostil) || !takeSymbol('=')) {
+            throw runtime_error("ERROR: UPDATE expected column = 'value'");
+        }
+        columns.pushBack(kostil);
+
+        if (!takeText(TokenKind::String, kostil)) {
+            throw runtime_error("ERROR: UPDATE expected quoted value");
+        }
+        values.pushBack(kostil);
+    } while (takeSymbol(','));
+
+    if (!takeKeyword("WHERE")) {
+        throw runtime_error("ERROR: UPDATE requires a WHERE clause");
+    }
+    if (!readWhere(where) || !atEnd()) {
+        throw runtime_error("ERROR: UPDATE invalid WHERE clause");
+    }
+
+    return sql.update(tableName, columns, values, where, output);
 }
 
 bool SQLParser::parseSelect(ostream& output) {
@@ -214,7 +247,7 @@ bool SQLParser::execute(const string& input, ostream& output) {
     }
 
     if (takeKeyword("INSERT")) {
-        return parseInsert();
+        return parseInsert(output);
     }
     if (takeKeyword("SELECT")) {
         return parseSelect(output);
@@ -222,7 +255,10 @@ bool SQLParser::execute(const string& input, ostream& output) {
     if (takeKeyword("DELETE")) {
         return parseDelete(output);
     }
+    if (takeKeyword("UPDATE")) {
+        return parseUpdate(output);
+    }
 
-    throw runtime_error("ERROR: unknown command; expected SELECT, INSERT, or DELETE");
+    throw runtime_error("ERROR: unknown command; expected SELECT, INSERT, UPDATE, or DELETE");
 }
 

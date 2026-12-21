@@ -1,4 +1,5 @@
 #include "TableStorage.h"
+#include "../parsing/CSVWriter.h"
 #include <stdexcept>
 
 int TableStorage::readSequence(const fs::path& sequencePath) {
@@ -36,13 +37,7 @@ bool TableStorage::appendCSVRow(const fs::path& csvPath, const int& newKey, cons
     tableFile << to_string(newKey);
     for (size_t i = 0; i < values.Size(); i++) {
         tableFile << ',';
-        bool quote = values[i].find_first_of(",\"") != string::npos;
-        if (quote) tableFile << '"';
-        for (char ch : values[i]) {
-            if (ch == '"') tableFile << '"';
-            tableFile << ch;
-        }
-        if (quote) tableFile << '"';
+        WriteCSVField(tableFile, values[i]);
     }
     tableFile << '\n';
 

@@ -34,9 +34,10 @@ private:
     bool readWhere(WhereClause& where);
     bool atEnd();
 
-    bool parseInsert();
+    bool parseInsert(ostream& output);
     bool parseSelect(ostream& output);
     bool parseDelete(ostream& output);
+    bool parseUpdate(ostream& output);
 
 public:
     explicit SQLParser(SQLcommands& sql) : sql(sql) {}

@@ -1,4 +1,5 @@
 #include "SELECT.h"
+#include "../parsing/CSVWriter.h"
 #include <stdexcept>
 #include "ColumnNames.h"
 #include "../parsing/FileReader.h"
@@ -53,7 +54,7 @@ void SELECT::printIfMatches() {
         if (index > 0) {
             output << ',';
         }
-        output << *checker.fieldValue(columns[index], columnNames, fields);
+        WriteCSVField(output, *checker.fieldValue(columns[index], columnNames, fields));
     }
     output << '\n';
 }

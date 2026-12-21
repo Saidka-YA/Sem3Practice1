@@ -38,7 +38,7 @@ bool ConfigureBD::createCSVFile(const string& tableName, const fs::path& csvPath
         if (!file.is_open()) {
             throw runtime_error("ERROR: unable to create CSV file: " + csvPath.string());
         }
-        file << tableName << "_pk,";
+        file << tableName << "_id,";
         bool first = true;
         for (size_t i = 0; i < countColumns(tableName); i++) {
             if (!first) {
@@ -62,8 +62,8 @@ bool ConfigureBD::createDirectories(const string& path) {
     for (const auto& table : schema["structure"].items()) {
         const string& tableName = table.key();
         fs::create_directories(name / tableName);
-        if (!fs::exists( name / tableName / (tableName + "_pk_sequence"))) {
-            ofstream pk_sequence (name / tableName / (tableName + "_pk_sequence"));
+        if (!fs::exists( name / tableName / (tableName + "_id_sequence"))) {
+            ofstream pk_sequence (name / tableName / (tableName + "_id_sequence"));
             if (!pk_sequence.is_open()) {
                 throw runtime_error("ERROR: unable to create primary key sequence for table: " + tableName);
             }
@@ -93,6 +93,11 @@ string ConfigureBD::databaseName() {
 
 int ConfigureBD::tuplesLimit() {
     return schema["tuples_limit"].get<int>();
+}
+
+bool ConfigureBD::hasTable(const string& tableName) const {
+    const auto& tables = schema.at("structure");
+    return tables.contains(tableName) && tables.at(tableName).is_array();
 }
 
 size_t ConfigureBD::countColumns(const string& tableName) {
