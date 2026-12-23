@@ -1,0 +1,15 @@
+**
+!Makefile
+
+!DBMS/QueryService.cpp
+!DBMS/QueryService.h
+!DBMS/Configure/*.cpp
+!DBMS/Configure/*.h
+!DBMS/parsing/*.cpp
+!DBMS/parsing/*.h
+!DBMS/SQL/*.cpp
+!DBMS/SQL/*.h
+!DBMS/struct/*.hpp
+
+!NetworkModule/Server/*.cpp
+!NetworkModule/Server/*.h

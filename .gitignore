@@ -3,6 +3,8 @@
 /dbms
 /server
 /client
+/exchangeClient
+/ExchangeServer
 /DBMS/main
 /DBMS/dbms
 /DBMS/server
@@ -27,6 +29,8 @@ cmake-build-*/
 /DBMS/TestDB/
 /exchange/
 /DBMS/exchange/
+/exchangeDB/
+/DBMS/exchangeDB/
 Schema 1/
 *.csv
 *.csv.tmp

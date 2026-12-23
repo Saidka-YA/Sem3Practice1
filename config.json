@@ -1,0 +1,9 @@
+{
+    "lots": ["RUB", "USD", "BTC", "ETH", "USDT"],
+    "database_ip": "dbms",
+    "database_port": 6379,
+    "server_port": 8080,
+    "database_cert": "certs/server.crt",
+    "server_cert": "certs/exchange.crt",
+    "server_key": "certs/exchange.key"
+}

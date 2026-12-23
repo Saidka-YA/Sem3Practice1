@@ -1,16 +1,43 @@
 services:
-  server:
+  dbms:
     build:
       context: ..
-      dockerfile: Container/Dockerfile
-    network_mode: host
-    command: ["bash", "-o", "pipefail", "-c", "./server 2>&1 | tee -a /app/logs/dbms.log"]
+      dockerfile: Container/DBMS.Dockerfile
+    ports:
+      - "${DBMS_BIND_IP:-127.0.0.1}:6379:6379"
     volumes:
       - ../schema.json:/app/schema.json:ro
-      - ../certs:/app/certs:ro
-      - testbd-data:/app/TestBD
+      - ../certs/server.crt:/app/certs/server.crt:ro
+      - ../certs/server.key:/app/certs/server.key:ro
+      - db-data:/app/exchangeDB
       - ../logs:/app/logs
+    command: ["bash", "-o", "pipefail", "-c", "./server 2>&1 | tee -a /app/logs/dbms.log"]
+    healthcheck:
+      test: "grep -q ':18EB .* 0A ' /proc/net/tcp"
+      interval: 3s
+    restart: unless-stopped
+
+  exchange:
+    build:
+      context: ..
+      dockerfile: Container/Exchange.Dockerfile
+    depends_on:
+      dbms:
+        condition: service_healthy
+    ports:
+      - "${EXCHANGE_BIND_IP:-127.0.0.1}:8080:8080"
+    volumes:
+      - ../config.json:/app/config.json:ro
+      - ../certs/server.crt:/app/certs/server.crt:ro
+      - ../certs/exchange.crt:/app/certs/exchange.crt:ro
+      - ../certs/exchange.key:/app/certs/exchange.key:ro
+      - ../logs:/app/logs
+    command: ["bash", "-o", "pipefail", "-c", "./ExchangeServer 2>&1 | tee -a /app/logs/exchange.log"]
+    restart: unless-stopped
 
 volumes:
-  testbd-data:
-    name: testbd-data
+  db-data:
+
+networks:
+  default:
+    driver: bridge
